@@ -186,16 +186,9 @@ if [[ "$OS" == "Linux" ]]; then
     echo "  [skip] resvg publishes no linux $ARCH_GNU build"
   fi
 
-  if ! command -v duckdb &>/dev/null; then
-    echo "  [install] duckdb (release binary)"
-    if curl -fsSL "https://github.com/duckdb/duckdb/releases/latest/download/duckdb_cli-linux-${ARCH_ALT}.gz" \
-        | gunzip > "$HOME/.local/bin/duckdb" && chmod +x "$HOME/.local/bin/duckdb"; then
-      :
-    else
-      rm -f "$HOME/.local/bin/duckdb"
-      LINUX_FAILED+=(duckdb)
-    fi
-  fi
+  # duckdb 2.0 renamed its Linux CLI from duckdb_cli-linux-<arch>.gz to
+  # duckdb-cli-linux-<arch>.tar.gz; the plain (glibc) build runs on glibc 2.34
+  ensure_release_bin duckdb duckdb/duckdb "duckdb-cli-linux-${ARCH_ALT}\.tar\.gz" duckdb
 
   if ! command -v kustomize &>/dev/null; then
     echo "  [install] kustomize (official installer)"
