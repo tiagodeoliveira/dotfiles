@@ -77,6 +77,19 @@ if command -v magick &>/dev/null; then
 fi
 rm -rf "$tmp"
 
+# tmux-status builds the status bar (it replaced the tmux2k plugin); both sides must print
+# styled segments. A throwaway state dir keeps the check from leaving a cache behind.
+if command -v tmux-status &>/dev/null; then
+  ts_state="$(mktemp -d)"
+  for side in "right" "left /tmp"; do
+    out="$(TMUX_STATUS_STATE="$ts_state/s" tmux-status $side 2>/dev/null)"
+    [[ $out == *'#[fg='* ]] || fail "tmux-status $side prints no status segments"
+  done
+  rm -rf "$ts_state"
+else
+  echo "MISSING: tmux-status"; failed=1
+fi
+
 # tmux config parses; macOS-only bindings absent elsewhere
 if command -v tmux &>/dev/null; then
   [[ -f "$HOME/.tmux.conf" ]] || fail "tmux.conf not installed"

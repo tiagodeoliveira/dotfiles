@@ -563,8 +563,8 @@ fi
 
 # --- claude code notification channel
 # terminal_bell (not the default desktop notification) is what sets tmux's
-# window_bell_flag, which is what makes tmux2k flag/bold-color a window --
-# desktop notifications never touch that flag.
+# window_bell_flag, which is what makes tmux flag/bold a window
+# (window-status-bell-style) -- desktop notifications never touch that flag.
 echo "======= Configuring Claude Code notification channel"
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
 mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
@@ -636,9 +636,11 @@ fi
 
 cp tmux.conf $HOME/.tmux.conf
 
+mkdir -p "$HOME/.local/bin"
+# tmux-status: the status bar content that tmux.conf calls (replaces the tmux2k plugin)
+install -m 0755 tmux-status "$HOME/.local/bin/tmux-status"
 # clip2ssh (prefix P): clipboard image -> ssh host, macOS only (needs pngpaste)
 if [[ "$OS" == "Darwin" ]]; then
-  mkdir -p "$HOME/.local/bin"
   install -m 0755 clip2ssh "$HOME/.local/bin/clip2ssh"
 fi
 
@@ -653,42 +655,10 @@ tmux source-file "$HOME/.tmux.conf"
 # tpm's install_plugins only clones what is missing -- it never pulls -- so a
 # plugin stays pinned at the commit it was first cloned at, and machines
 # provisioned months apart end up on different versions. Update on every run so
-# they converge. `git pull` refuses to overwrite a locally modified file, which
-# the patches below create, so discard them first; they are re-applied after.
-# custom.sh is an obsolete patch (it once held the disk widget) that machines set up
-# before the switch to the storage plugin still carry; it would block the update.
-TMUX2K_DIR="$HOME/.tmux/plugins/tmux2k"
-if [[ -d "$TMUX2K_DIR/.git" ]]; then
-  git -C "$TMUX2K_DIR" checkout -- plugins/cpu-temp.sh plugins/gpu.sh plugins/custom.sh 2>/dev/null
-fi
+# they converge.
 echo "Updating tmux plugins via tpm..."
 "$HOME/.tmux/plugins/tpm/bin/update_plugins" all
 tmux kill-session -t __dotfiles_setup
-
-if [[ "$OS" == "Darwin" ]]; then
-  # tmux2k's cpu-temp.sh greps ioreg output case-insensitively for "Temperature",
-  # which also matches AverageTemperature/MinimumTemperature/MaximumTemperature
-  # substrings inside ioreg's BatteryData blob, plus a separate VirtualTemperature
-  # key -- producing garbage on top of the real reading. Tighten it to match only
-  # the exact "Temperature" key. The plugin update above discards this file, so
-  # the patch is re-applied on every run.
-  # Known gap: this machine (Mac15,10, Darwin 27) exposes no "Temperature" key
-  # under AppleSmartBattery at all, so cpu-temp reads 0.0 there either way.
-  CPU_TEMP_SCRIPT="$HOME/.tmux/plugins/tmux2k/plugins/cpu-temp.sh"
-  if [[ -f "$CPU_TEMP_SCRIPT" ]] && ! grep -qF '"Temperature" =' "$CPU_TEMP_SCRIPT"; then
-    sed -i '' "s/grep -i \"Temperature\"/grep -F '\"Temperature\" ='/" "$CPU_TEMP_SCRIPT"
-    echo "Patched cpu-temp.sh ioreg grep"
-  fi
-fi
-
-# tmux2k's gpu plugin only detects NVIDIA through `lspci | grep VGA`, which
-# misses datacenter GPUs (listed as "3D controller") and needs pciutils. Detect
-# it by nvidia-smi instead (Linux only; the macOS branch reads ioreg and works).
-GPU_SCRIPT="$HOME/.tmux/plugins/tmux2k/plugins/gpu.sh"
-if [[ "$OS" == "Linux" && -f "$GPU_SCRIPT" ]] && ! grep -qF 'command -v nvidia-smi' "$GPU_SCRIPT"; then
-  perl -pi -e 's|^\s*gpu=\$\(lspci -v.*$|        command -v nvidia-smi >/dev/null 2>&1 && gpu=NVIDIA|' "$GPU_SCRIPT"
-  echo "Patched gpu.sh to detect NVIDIA via nvidia-smi"
-fi
 # ---
 
 # --- ghostty
