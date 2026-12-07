@@ -94,9 +94,9 @@ if [[ "$OS" == "Linux" ]]; then
 
   if [[ "$PKG_MGR" == apt ]]; then
     $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 update
-    LINUX_PACKAGES=(tar gzip findutils unzip patch file zsh bash tmux bat zoxide neovim fzf ripgrep jq imagemagick ghostscript mediainfo libimage-exiftool-perl sshfs chafa)
+    LINUX_PACKAGES=(tar gzip findutils unzip patch file zsh bash bat zoxide neovim fzf ripgrep jq imagemagick ghostscript mediainfo libimage-exiftool-perl sshfs chafa)
   else
-    LINUX_PACKAGES=(tar gzip findutils unzip patch file perl zsh bash tmux zoxide neovim fzf ripgrep jq ImageMagick ghostscript mediainfo perl-Image-ExifTool fuse-sshfs chafa)
+    LINUX_PACKAGES=(tar gzip findutils unzip patch file perl zsh bash zoxide neovim fzf ripgrep jq ImageMagick ghostscript mediainfo perl-Image-ExifTool fuse-sshfs chafa)
   fi
   for pkg in "${LINUX_PACKAGES[@]}"; do
     if pkg_installed "$pkg"; then
@@ -106,7 +106,7 @@ if [[ "$OS" == "Linux" ]]; then
       pkg_install "$pkg" || case "$pkg" in
         sshfs|fuse-sshfs) echo "  [missing] $pkg is not in the $PKG_MGR repos; sshfs is optional and is not installed" ;;
         chafa) echo "  [missing] chafa is not in the $PKG_MGR repos; it is only yazi's text-block image fallback and is optional" ;;
-        tar|gzip|findutils|unzip|patch|file|perl|zsh|bash|tmux|jq|ghostscript|imagemagick|ImageMagick) echo "  [missing] $pkg is not in the $PKG_MGR repos and has no fallback; the final check will fail" ;;
+        tar|gzip|findutils|unzip|patch|file|perl|zsh|bash|jq|ghostscript|imagemagick|ImageMagick) echo "  [missing] $pkg is not in the $PKG_MGR repos and has no fallback; the final check will fail" ;;
         *) echo "  [missing] $pkg is not in the $PKG_MGR repos; a fallback installs it" ;;
       esac
     fi
@@ -282,7 +282,7 @@ if [[ "$OS" == "Linux" ]]; then
     rm -rf "$MI_TMP"
   fi
 
-  for cmd in zsh tmux bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip mise yazi ya ouch duckdb just kustomize kubectx kubens rtk hunk; do
+  for cmd in zsh bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip mise yazi ya ouch duckdb just kustomize kubectx kubens rtk hunk; do
     command -v "$cmd" &>/dev/null || LINUX_FAILED+=("$cmd")
   done
   [[ "$ARCH_GNU" == x86_64 ]] && { command -v resvg &>/dev/null || LINUX_FAILED+=(resvg); }
@@ -342,7 +342,7 @@ fi
 if [[ "$OS" == "Darwin" ]]; then
   # canonical formula names (nvim is an alias for neovim; brew list only matches canonical)
   echo "======= Installing Homebrew packages"
-  BREW_PACKAGES=(bash tmux bat zoxide neovim mise fzf rtk modem-dev/tap/hunk ripgrep jq pnpm kustomize kubectx just imagemagick yazi resvg terminal-notifier pngpaste exiftool mediainfo ghostscript ouch duckdb rich-cli)
+  BREW_PACKAGES=(bash bat zoxide neovim mise fzf rtk modem-dev/tap/hunk ripgrep jq pnpm kustomize kubectx just imagemagick yazi resvg pngpaste exiftool mediainfo ghostscript ouch duckdb rich-cli)
   for pkg in "${BREW_PACKAGES[@]}"; do
     if brew list --formula "$pkg" &>/dev/null; then
       echo "  [skip] $pkg already installed"
@@ -450,11 +450,6 @@ if ! command -v zsh &>/dev/null; then
   exit 1
 fi
 
-if ! command -v tmux &>/dev/null; then
-  echo "ERROR: tmux is not installed"
-  exit 1
-fi
-
 if ! command -v bash &>/dev/null; then
   echo "ERROR: bash is not installed"
   exit 1
@@ -533,9 +528,8 @@ fi
 # ---
 
 # --- claude code notification channel
-# terminal_bell (not the default desktop notification) is what sets tmux's
-# window_bell_flag, which is what makes tmux flag/bold a window
-# (window-status-bell-style) -- desktop notifications never touch that flag.
+# terminal_bell (not the default desktop notification) makes Claude Code ring the
+# terminal bell, which Rex can turn into an alert (Rex notification settings).
 echo "======= Configuring Claude Code notification channel"
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
 mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
@@ -598,46 +592,69 @@ if [[ "$OS" == "Darwin" ]]; then
 fi
 # ---
 
-# --- tmux
-echo "======= Configuring tmux"
-if [[ ! -d "$HOME/.tmux/plugins/tpm" ]]; then
-  mkdir -p $HOME/.tmux/plugins
-  git clone https://github.com/tmux-plugins/tpm $HOME/.tmux/plugins/tpm
+# --- rex
+# Rex is the terminal and the multiplexer. One config file serves macOS and Linux.
+echo "======= Configuring Rex"
+REX_MAC_BIN="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+# the cask does not put rex on PATH; the app support copy exists after Rex has run once
+find_rex() {
+  command -v rex && return 0
+  [[ -x "$REX_MAC_BIN" ]] && echo "$REX_MAC_BIN"
+}
+
+if [[ "$OS" == "Darwin" ]]; then
+  if ls -d /Applications/Rex*.app &>/dev/null; then
+    echo "  [skip] a Rex app is already installed"
+  else
+    echo "  [install] rex-app"
+    brew install --cask rex-app || echo "WARN: could not install the rex-app cask"
+  fi
+elif command -v rex &>/dev/null; then
+  echo "  [skip] rex already installed"
+else
+  echo "  [install] rex (vendor install script)"
+  # the script asks for sudo itself; a re-run never upgrades Rex, the package manager does
+  REX_INSTALLER="$(mktemp)"
+  if ! { curl -fsSL https://pkgs.superlogical.com/rex/install.sh -o "$REX_INSTALLER" && sh "$REX_INSTALLER"; }; then
+    rm -f "$REX_INSTALLER"
+    echo "ERROR: the Rex install script failed"
+    exit 1
+  fi
+  rm -f "$REX_INSTALLER"
 fi
 
-cp tmux.conf $HOME/.tmux.conf
+# a server that outlives the ssh login needs systemd; linger needs root. Both are idempotent.
+if [[ "$OS" == "Linux" && -d /run/systemd/system ]]; then
+  rex server install || echo "WARN: rex server install failed"
+  $SUDO loginctl enable-linger "$USER" || echo "WARN: could not enable linger; Rex sessions end at logout"
+fi
 
-mkdir -p "$HOME/.local/bin"
-# tmux-status: the status bar content that tmux.conf calls (replaces the tmux2k plugin)
-install -m 0755 tmux-status "$HOME/.local/bin/tmux-status"
-# clip2ssh (prefix P): clipboard image -> ssh host, macOS only (needs pngpaste)
+mkdir -p "$HOME/.config/rex"
+cp rex/init.lua "$HOME/.config/rex/init.lua"
+
+# clip2ssh: clipboard image -> ssh host, prints and copies the remote path; macOS only (needs pngpaste)
 if [[ "$OS" == "Darwin" ]]; then
+  mkdir -p "$HOME/.local/bin"
   install -m 0755 clip2ssh "$HOME/.local/bin/clip2ssh"
 fi
 
-# tpm's install_plugins reads @plugin entries off a running tmux server, so
-# drive it from a throwaway detached session instead of a manual prefix + I.
-echo "Installing tmux plugins via tpm..."
-tmux start-server
-tmux new-session -d -s __dotfiles_setup
-tmux source-file "$HOME/.tmux.conf"
-"$HOME/.tmux/plugins/tpm/bin/install_plugins"
-
-# tpm's install_plugins only clones what is missing -- it never pulls -- so a
-# plugin stays pinned at the commit it was first cloned at, and machines
-# provisioned months apart end up on different versions. Update on every run so
-# they converge.
-echo "Updating tmux plugins via tpm..."
-"$HOME/.tmux/plugins/tpm/bin/update_plugins" all
-tmux kill-session -t __dotfiles_setup
-# ---
-
-# --- ghostty
-echo "======= Configuring ghostty"
-if [[ -d "$HOME/Library/Application Support/com.mitchellh.ghostty" ]]; then
-  cp ghostty_config "$HOME/Library/Application Support/com.mitchellh.ghostty/config"
+if REX_BIN="$(find_rex)"; then
+  "$REX_BIN" terminfo setup || echo "WARN: rex terminfo setup failed"
+  if ! "$REX_BIN" config check; then
+    if [[ "$OS" == "Linux" ]]; then
+      echo "ERROR: rex config check failed"
+      exit 1
+    fi
+    echo "WARN: rex config check failed"
+  else
+    # a running server keeps the old keys until it reads the file again; a stopped one reads it at start
+    "$REX_BIN" config reload --autostart=false || echo "NOTE: no Rex server is running, so there is nothing to reload"
+  fi
+elif [[ "$OS" == "Darwin" ]]; then
+  echo "WARN: the rex command is not available yet. Open Rex once, then run: rex config check"
 else
-  echo "Ghostty config directory not found, skipping"
+  echo "ERROR: rex is not installed"
+  exit 1
 fi
 # ---
 

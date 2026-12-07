@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - setup.sh
-      - tmux.conf
+      - rex/**
       - zshrc
       - init.lua
       - coc-settings.json
@@ -15,7 +15,7 @@ on:
   pull_request:
     paths:
       - setup.sh
-      - tmux.conf
+      - rex/**
       - zshrc
       - init.lua
       - coc-settings.json

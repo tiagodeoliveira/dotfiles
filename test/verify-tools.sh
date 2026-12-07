@@ -9,7 +9,7 @@ failed=0
 fail() { echo "FAIL: $*"; failed=1; }
 require() { command -v "$1" &>/dev/null || { echo "MISSING: $1"; failed=1; }; }
 
-for t in zsh tmux bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip \
+for t in zsh bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip \
          yazi ya ouch duckdb rich just kustomize kubectx kubens rtk hunk pnpm mise uv claude mnemo; do
   require "$t"
 done
@@ -17,7 +17,6 @@ done
 # present is not enough: a binary built against a newer glibc is on PATH but dies on start
 runs_ok() {
   case "$1" in
-    tmux) "$1" -V ;;
     unzip) "$1" -v ;;
     exiftool) "$1" -ver ;;
     mediainfo) "$1" --Version ;;
@@ -26,7 +25,7 @@ runs_ok() {
     *) "$1" --version ;;
   esac &>/dev/null
 }
-for t in zsh tmux bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip \
+for t in zsh bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip \
          yazi ya ouch duckdb rich just kustomize kubectx kubens hunk pnpm mise uv claude mnemo; do
   if command -v "$t" &>/dev/null && ! runs_ok "$t"; then echo "DOES NOT RUN: $t"; failed=1; fi
 done
@@ -77,30 +76,20 @@ if command -v magick &>/dev/null; then
 fi
 rm -rf "$tmp"
 
-# tmux-status builds the status bar (it replaced the tmux2k plugin); both sides must print
-# styled segments. A throwaway state dir keeps the check from leaving a cache behind.
-if command -v tmux-status &>/dev/null; then
-  ts_state="$(mktemp -d)"
-  for side in "right" "left /tmp"; do
-    out="$(TMUX_STATUS_STATE="$ts_state/s" tmux-status $side 2>/dev/null)"
-    [[ $out == *'#[fg='* ]] || fail "tmux-status $side prints no status segments"
-  done
-  rm -rf "$ts_state"
+# Rex: setup.sh copies rex/init.lua to ~/.config/rex; on Linux it also installs the rex binary
+repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -f "$HOME/.config/rex/init.lua" ]]; then
+  [[ "$(< "$HOME/.config/rex/init.lua")" == "$(< "$repo_dir/rex/init.lua")" ]] || fail "~/.config/rex/init.lua differs from rex/init.lua"
 else
-  echo "MISSING: tmux-status"; failed=1
+  fail "~/.config/rex/init.lua is not installed"
 fi
-
-# tmux config parses; macOS-only bindings absent elsewhere
-if command -v tmux &>/dev/null; then
-  [[ -f "$HOME/.tmux.conf" ]] || fail "tmux.conf not installed"
-fi
-if command -v tmux &>/dev/null && [[ -f "$HOME/.tmux.conf" ]]; then
-  tmux -L verify-tools new-session -d -s verify 2>/dev/null
-  tmux -L verify-tools source-file "$HOME/.tmux.conf" || fail "tmux.conf does not parse"
-  if [[ "$OS" != "Darwin" ]] && tmux -L verify-tools list-keys -T copy-mode-vi | grep -q pbcopy; then
-    fail "pbcopy binding present on $OS"
+if [[ "$OS" == "Linux" ]]; then
+  require rex
+  if command -v rex &>/dev/null; then
+    rex version &>/dev/null || { echo "DOES NOT RUN: rex"; failed=1; }
+    rex config check &>/dev/null || fail "rex config check reports errors in ~/.config/rex/init.lua"
+    rex config check 2>/dev/null | grep -q '^exists: yes' || fail "rex does not read ~/.config/rex/init.lua (check XDG_CONFIG_HOME and REX_CONFIG)"
   fi
-  tmux -L verify-tools kill-server 2>/dev/null
 fi
 
 [[ $failed -eq 0 ]] && echo "verify-tools: OK"

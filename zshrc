@@ -7,23 +7,13 @@ export CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1
 HISTSIZE=999999999
 SAVEHIST=999999999
 
-# Over ssh, don't nest a tmux inside the client's tmux: ssh sends the client's TERM,
-# which is tmux-*/screen-* when the client is inside tmux. From a plain terminal
-# (xterm-ghostty, ...) the remote tmux starts as usual. Attach by hand with
-# `tmux new -As main`.
-[[ -z "$SSH_CONNECTION" || "$TERM" != (tmux|screen)* ]] && ZSH_TMUX_AUTOSTART=true
-# Keep the window open (plain zsh) when tmux exits or detaches (prefix d),
-# instead of the plugin's default of closing the terminal with it.
-ZSH_TMUX_AUTOQUIT=false
-ZSH_TMUX_AUTOREFRESH=true
-
 ZSH_THEME="agnoster"
 
 setopt glob_dots null_glob
 setopt extendedhistory
 setopt extendedglob
 
-plugins=(git brew history aws history-substring-search kubectx kubectl azure tmux)
+plugins=(git brew history aws history-substring-search kubectx kubectl azure)
 
 # both completion fpath entries land BEFORE oh-my-zsh sources, so its
 # single compinit run picks them up (avoids a second redundant compinit)
@@ -32,11 +22,12 @@ fpath+=(~/.docker/completions)
 source "$ZSH/oh-my-zsh.sh"
 
 # hide user@host when on DEFAULT_USER; over ssh always show a distinct "ssh host"
-# segment (SSH_CONNECTION is propagated into tmux, SSH_CLIENT is not)
+# segment. A pane on a remote Rex host starts from the Rex server, not from sshd,
+# so SSH_CONNECTION is not set there; every Rex pane on Linux counts as remote.
 prompt_context() {
   local who=""
   [[ "$USERNAME" != "$DEFAULT_USER" ]] && who="%n@"
-  if [[ -n "$SSH_CONNECTION" ]]; then
+  if [[ -n "$SSH_CONNECTION" || ( -n "$REX_BLOCK" && "$OSTYPE" != darwin* ) ]]; then
     prompt_segment magenta black "🌐 ${who}%m"
   elif [[ -n "$who" ]]; then
     prompt_segment "$AGNOSTER_CONTEXT_BG" "$AGNOSTER_CONTEXT_FG" "%(!.%{%F{$AGNOSTER_STATUS_ROOT_FG}%}.)%n@%m"
@@ -93,22 +84,6 @@ function y() {
 	IFS= read -r -d '' cwd < "$tmp"
 	[ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
 	command rm -f -- "$tmp"
-}
-
-# Inside tmux, set the pane title to the SSH host while ssh runs so the pane
-# border shows the remote host instead of the local cwd basename.
-ssh() {
-  if [[ -n "$TMUX" ]]; then
-    local host="${@: -1}"
-    host="${host#*@}"
-    tmux select-pane -T "$host"
-    tmux set-option -p @ssh_host "$host"
-    command ssh "$@"
-    tmux set-option -pu @ssh_host
-    tmux select-pane -T ""
-  else
-    command ssh "$@"
-  fi
 }
 
 export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"
