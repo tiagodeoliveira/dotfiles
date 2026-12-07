@@ -38,6 +38,10 @@ ctrl+b>left pane.focus.left
 ctrl+b>right pane.focus.right
 ctrl+b>up pane.focus.up
 ctrl+b>down pane.focus.down
+alt+cmd+left pane.resize {direction=\"left\"}
+alt+cmd+right pane.resize {direction=\"right\"}
+alt+cmd+up pane.resize {direction=\"up\"}
+alt+cmd+down pane.resize {direction=\"down\"}
 ctrl+b>shift+r client.config.reload
 ctrl+b>shift+p pane.insert_file
 "
@@ -59,8 +63,21 @@ EOF
 for key in $(printf '%s\n' "$bound" | awk '{ print $1 }' | sort | uniq -d); do
   fail "$cfg binds $key more than once; the later binding wins"
 done
-grep -E '^[[:space:]]*rex\.' "$cfg" | grep -vE '^[[:space:]]*rex\.bind\(' | grep -q . && fail "$cfg calls rex.* other than rex.bind; this check does not read it"
+grep -E '^[[:space:]]*rex\.' "$cfg" | grep -vE '^[[:space:]]*rex\.(bind|unbind)\(' | grep -q . && fail "$cfg calls rex.* other than rex.bind and rex.unbind; this check does not read it"
 [[ $(grep -cE 'rex\.bind\(' "$cfg") -eq $(printf '%s\n' "$bound" | grep -c .) ]] || fail "$cfg has a rex.bind call that this check cannot read; put each call on one line"
+
+# keys that init.lua takes away from the Rex defaults: alt+cmd+arrow also moves pane focus, and only ctrl+cmd+shift+arrow should
+unbound=$(sed -nE 's/^[[:space:]]*rex\.unbind\("([^"]*)"\)[[:space:]]*(--.*)?$/\1/p' "$cfg")
+for key in alt+cmd+left alt+cmd+right alt+cmd+up alt+cmd+down; do
+  printf '%s\n' "$unbound" | grep -qxF -- "$key" || fail "$cfg does not unbind $key, the Rex default for pane focus"
+done
+# an unbind removes the binds before it, so a key that is both bound and unbound needs its unbind first
+for key in $unbound; do
+  unbind_line=$(grep -nF "rex.unbind(\"$key\")" "$cfg" | head -1 | cut -d: -f1)
+  bind_line=$(grep -nF "rex.bind(\"$key\"," "$cfg" | head -1 | cut -d: -f1)
+  [[ -z $bind_line || $unbind_line -lt $bind_line ]] || fail "$cfg unbinds $key after it binds it; the unbind removes the bind"
+done
+[[ $(grep -cE 'rex\.unbind\(' "$cfg") -eq $(printf '%s\n' "$unbound" | grep -c .) ]] || fail "$cfg has a rex.unbind call that this check cannot read; use rex.unbind(\"key\") on one line"
 
 # ChainYourMac owns ctrl+alt combinations; a bound chord with both modifiers would clash
 while read -r key action _; do

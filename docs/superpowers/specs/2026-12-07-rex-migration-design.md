@@ -60,6 +60,7 @@ The owner picked C. Rex has no nested prefix problem: the Mac app is the only cl
 |---|---|---|
 | `ctrl+shift+left` / `right` | `client.tab.previous` / `client.tab.next` | `C-S-Left` / `C-S-Right` |
 | `ctrl+cmd+shift+arrows` | `pane.focus.left/right/up/down` | user keys `User0-3` |
+| `alt+cmd+arrows` | `pane.resize` with `direction` (verify: the divider moves toward the arrow; 5% a step; a held key repeats) | tmux `C-arrows`; `rex.unbind` first removes the Rex default `pane.focus.*`, because the owner wants only `ctrl+cmd+shift+arrows` for focus |
 | `ctrl+b>ctrl+b` | `pane.send_key` with `ctrl+b` | send prefix |
 | `ctrl+b>c` | `client.tab.new` (verify: current directory, appended last) | `c` |
 | `ctrl+b>b` | `client.navigate.back` (back to the previous pane, in any tab) | `b` |

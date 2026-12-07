@@ -1,8 +1,19 @@
--- Rex keys that follow the old tmux layout. The Rex defaults (cmd+d, cmd+t, ...) stay.
+-- Rex keys that follow the old tmux layout. The Rex defaults (cmd+d, cmd+t, ...) stay, except alt+cmd+arrow, which resizes panes here.
 -- Never bind ctrl with alt: ChainYourMac owns those combinations.
 -- test/check-rex-config.sh checks this file against the shortcut table of the spec.
 
+-- alt+cmd+arrow moves pane focus by default; only ctrl+cmd+shift+arrow does here.
+-- Each unbind comes before the bind of the same key: a later unbind would remove the bind.
+rex.unbind("alt+cmd+left")
+rex.unbind("alt+cmd+right")
+rex.unbind("alt+cmd+up")
+rex.unbind("alt+cmd+down")
+
 -- direct keys
+rex.bind("alt+cmd+left", "pane.resize", { direction = "left" })
+rex.bind("alt+cmd+right", "pane.resize", { direction = "right" })
+rex.bind("alt+cmd+up", "pane.resize", { direction = "up" })
+rex.bind("alt+cmd+down", "pane.resize", { direction = "down" })
 rex.bind("ctrl+shift+left", "client.tab.previous")
 rex.bind("ctrl+shift+right", "client.tab.next")
 rex.bind("ctrl+cmd+shift+left", "pane.focus.left")
