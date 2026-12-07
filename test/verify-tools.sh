@@ -10,7 +10,7 @@ fail() { echo "FAIL: $*"; failed=1; }
 require() { command -v "$1" &>/dev/null || { echo "MISSING: $1"; failed=1; }; }
 
 for t in zsh tmux bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip \
-         yazi ya ouch duckdb rich just kustomize kubectx kubens rtk hunk pnpm mise uv claude mnemo auris; do
+         yazi ya ouch duckdb rich just kustomize kubectx kubens rtk hunk pnpm mise uv claude mnemo; do
   require "$t"
 done
 
@@ -22,12 +22,12 @@ runs_ok() {
     exiftool) "$1" -ver ;;
     mediainfo) "$1" --Version ;;
     kustomize) "$1" version ;;
-    kubectx|kubens|auris) "$1" -h ;; # no version flag
+    kubectx|kubens) "$1" -h ;; # no version flag
     *) "$1" --version ;;
   esac &>/dev/null
 }
 for t in zsh tmux bat zoxide nvim fzf rg jq magick gs mediainfo exiftool patch file unzip \
-         yazi ya ouch duckdb rich just kustomize kubectx kubens hunk pnpm mise uv claude mnemo auris; do
+         yazi ya ouch duckdb rich just kustomize kubectx kubens hunk pnpm mise uv claude mnemo; do
   if command -v "$t" &>/dev/null && ! runs_ok "$t"; then echo "DOES NOT RUN: $t"; failed=1; fi
 done
 # Prebuilt builds that need a newer glibc than the host has are optional; setup.sh skips them.
