@@ -72,8 +72,10 @@ vim.o.swapfile = false
 vim.opt.clipboard:append('unnamedplus')
 
 -- Over ssh there is no system clipboard: send yanks to the local terminal via OSC 52.
+-- A pane on a remote Rex host starts from the Rex server, not from sshd, so it has no SSH_TTY;
+-- every Rex pane on Linux counts as remote.
 -- Pasting stays on the terminal (Cmd+V), since reads would need a terminal prompt.
-if vim.env.SSH_TTY then
+if vim.env.SSH_TTY or (vim.env.REX_BLOCK and vim.fn.has('mac') == 0) then
   local osc52 = require('vim.ui.clipboard.osc52')
   local function paste()
     return { vim.fn.split(vim.fn.getreg(''), '\n'), vim.fn.getregtype('') }
