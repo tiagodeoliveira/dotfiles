@@ -1,5 +1,6 @@
 [mgr]
 ratio = [1, 2, 5]
+show_hidden = true
 
 # yazi's own default caps preview renders at 600x900px, well below what a
 # normal terminal pane actually has room for -- raise it so images fill
