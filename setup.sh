@@ -595,6 +595,18 @@ if [[ "$OS" == "Darwin" ]]; then
 fi
 # ---
 
+# --- dock
+if [[ "$OS" == "Darwin" ]]; then
+  echo "======= Configuring the Dock"
+  # 16 is the smallest size that System Settings offers
+  if [[ "$(defaults read com.apple.dock tilesize 2>/dev/null)" != 16 || "$(defaults read com.apple.dock autohide 2>/dev/null)" != 1 ]]; then
+    defaults write com.apple.dock tilesize -int 16
+    defaults write com.apple.dock autohide -bool true
+    killall Dock
+  fi
+fi
+# ---
+
 # --- chainyourmac
 # Window manager; it owns the ctrl+alt keys that rex/init.lua leaves free. No cask and no
 # "latest" URL, so the version is pinned; the app updates itself after that. Apple silicon only.
