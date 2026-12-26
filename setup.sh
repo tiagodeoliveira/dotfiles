@@ -725,7 +725,7 @@ cat <<EOF
 EOF
 if [[ "$OS" == "Darwin" ]]; then
   cat <<'EOF'
-  5. brew install --cask macfuse   # then approve it in System Settings ->
+  4. brew install --cask macfuse   # then approve it in System Settings ->
                           # Privacy & Security (and likely restart) before
                           # sshfs.yazi (yazi plugin) will work
                           # brew install --cask sshfs-mac   # after macfuse
@@ -733,13 +733,13 @@ EOF
 fi
 if [[ "$OS" == "Linux" ]]; then
   cat <<'EOF'
-  5. sudo usermod -s "$(command -v zsh)" "$USER"
+  4. sudo usermod -s "$(command -v zsh)" "$USER"
                           # login shell is still bash, so ~/.zshrc never loads over SSH;
                           # takes effect on your next login
 EOF
   if [[ -n "${RTK_SKIPPED:-}" ]]; then
     cat <<'EOF'
-  6. mise use -g rust && cargo install --git https://github.com/rtk-ai/rtk --locked && rtk init -g
+  5. mise use -g rust && cargo install --git https://github.com/rtk-ai/rtk --locked && rtk init -g
                           # the prebuilt rtk needs a newer glibc than this host has
 EOF
   fi
