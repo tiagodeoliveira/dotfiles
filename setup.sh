@@ -407,7 +407,8 @@ cp CLAUDE.md "$HOME/.claude/CLAUDE.md"
 if [[ "$OS" == "Linux" && -n "$RTK_SKIPPED" ]]; then
   echo "rtk does not run on this host, skipping rtk init -g"
 else
-  rtk init -g
+  # --auto-patch adds the hook without asking; no stdin declines the proxy and telemetry prompts
+  rtk init -g --auto-patch </dev/null
 fi
 # ---
 
