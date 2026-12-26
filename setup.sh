@@ -595,6 +595,56 @@ if [[ "$OS" == "Darwin" ]]; then
 fi
 # ---
 
+# --- chainyourmac
+# Window manager; it owns the ctrl+alt keys that rex/init.lua leaves free. No cask and no
+# "latest" URL, so the version is pinned; the app updates itself after that. Apple silicon only.
+if [[ "$OS" == "Darwin" && "$ARCH" == "arm64" ]]; then
+  echo "======= Checking ChainYourMac"
+  if [[ -d /Applications/ChainYourMac.app ]]; then
+    echo "  [skip] ChainYourMac already installed"
+  else
+    echo "  [install] ChainYourMac"
+    CYM_URL="https://chainyourmac.com/downloads/ChainYourMac-2.5.8.dmg"
+    CYM_SHA256="002ab71c0aa1a42f5e32dd7342889cee42af31b070ccf3907fd37c30d85c2005"
+    CYM_TMP="$(mktemp -d)"
+    if curl -fsSL "$CYM_URL" -o "$CYM_TMP/cym.dmg" &&
+      echo "$CYM_SHA256  $CYM_TMP/cym.dmg" | shasum -a 256 -c - >/dev/null &&
+      hdiutil attach -quiet -nobrowse -readonly -mountpoint "$CYM_TMP/mnt" "$CYM_TMP/cym.dmg" &&
+      ditto "$CYM_TMP/mnt/ChainYourMac.app" /Applications/ChainYourMac.app; then
+      CHAINYOURMAC_INSTALLED=1
+    else
+      echo "WARN: could not install ChainYourMac from $CYM_URL"
+    fi
+    [[ -d "$CYM_TMP/mnt/ChainYourMac.app" ]] && hdiutil detach -quiet "$CYM_TMP/mnt"
+    rm -rf "$CYM_TMP"
+  fi
+
+  if [[ -d /Applications/ChainYourMac.app ]]; then
+    # macOS settings that conflict with it (its Mac Setup page lists them).
+    # Swipe between desktops: off for three and four fingers; ctrl+arrow still switches.
+    for fingers in Three Four; do
+      for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
+        defaults write "$domain" "Trackpad${fingers}FingerHorizSwipeGesture" -int 0
+      done
+    done
+    defaults -currentHost write -g com.apple.trackpad.threeFingerHorizSwipeGesture -int 0
+    defaults -currentHost write -g com.apple.trackpad.fourFingerHorizSwipeGesture -int 0
+    # window tiling: drag to an edge, drag to the menu bar, hold option while dragging
+    for key in EnableTilingByEdgeDrag EnableTopTilingByEdgeDrag EnableTilingOptionAccelerator; do
+      defaults write com.apple.WindowManager "$key" -bool false
+    done
+    # keep the desktops in order; the Dock reads this only when it starts
+    if [[ "$(defaults read com.apple.dock mru-spaces 2>/dev/null)" != 0 ]]; then
+      defaults write com.apple.dock mru-spaces -bool false
+      killall Dock
+    fi
+    # apply the trackpad change without a logout
+    /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u ||
+      echo "NOTE: log out and in to apply the trackpad settings"
+  fi
+fi
+# ---
+
 # --- rex
 # Rex is the terminal and the multiplexer. One config file serves macOS and Linux.
 echo "======= Configuring Rex"
@@ -730,6 +780,12 @@ if [[ "$OS" == "Darwin" ]]; then
                           # sshfs.yazi (yazi plugin) will work
                           # brew install --cask sshfs-mac   # after macfuse
 EOF
+  if [[ -n "${CHAINYOURMAC_INSTALLED:-}" ]]; then
+    cat <<'EOF'
+  5. Open ChainYourMac, allow Accessibility, and enter the license key
+                          # from the purchase email, or buy one at https://chainyourmac.com/buy
+EOF
+  fi
 fi
 if [[ "$OS" == "Linux" ]]; then
   cat <<'EOF'
