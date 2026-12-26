@@ -7,6 +7,10 @@ if [[ "$OS" != "Darwin" && "$OS" != "Linux" ]]; then
   exit 1
 fi
 
+# claude and uv install here, and later steps call them; zshrc sets the same path for new shells
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+
 # --- xcode command line tools
 if [[ "$OS" == "Darwin" ]]; then
   echo "======= Checking Xcode Command Line Tools"
@@ -52,8 +56,6 @@ fi
 # final check below fails loudly only if the tool is still absent.
 if [[ "$OS" == "Linux" ]]; then
   echo "======= Installing Linux packages"
-  export PATH="$HOME/.local/bin:$PATH"
-  mkdir -p "$HOME/.local/bin"
 
   if command -v apt-get &>/dev/null; then
     PKG_MGR=apt
